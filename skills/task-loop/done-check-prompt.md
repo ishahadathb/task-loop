@@ -96,5 +96,5 @@ Fill [SLUG] and [ROUND] from the run. Fill [PLAN_PATH], [OUTLINE_PATH] and [DESI
 ledger, and [LEDGER_PATH] with the ledger's own path. [SDD_LEDGER_PATH] is the sdd path on the
 `execute:` line. [PACKAGE_PATH] is the path `review-package` printed. [BASE] is
 `git merge-base <base ref> HEAD`, with the base ref from the `start:` line, and [HEAD] is
-`git rev-parse HEAD`. [CONFIG_PATH] is `.claude/task-loop.md`. [SCOPE] is
+`git rev-parse HEAD`. [CONFIG_PATH] is the settings file the `start:` line names. [SCOPE] is
 `all` in round 1. In round 2 it is the list from SKILL.md's stage 6.

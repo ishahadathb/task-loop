@@ -36,13 +36,47 @@ background session runs it to a pull request and notifies you."
   subagent-driven-development (sdd), requesting-code-review, receiving-code-review.
 - The ponytail plugin, for `ponytail:ponytail-review`.
 - A Claude Code version with `/goal` and background sessions (`claude --bg`). Verified on 2.1.302.
-- `.claude/task-loop.md` on the base ref the run branches from. `task-loop.example.md` in this
-  skill's base directory is a template for a new repository.
-- This skill on that base ref too, unless it is installed for the user (`~/.claude/skills/task-loop`),
-  where the background session finds it whatever the branch holds.
-- `gh`, logged in, and a GitHub remote named `origin`.
+- `gh`, logged in, and a GitHub remote named `origin`. Nothing else in the repository: any language,
+  build tool or layout. Settings, below, says how a run learns the repository's commands.
+- This skill installed for the user (`~/.claude/skills/task-loop`), or committed on the base ref the
+  run branches from, so the background session finds it.
 
-This skill's base directory holds `plan-verifier-prompt.md` and `done-check-prompt.md`.
+This skill's base directory holds `plan-verifier-prompt.md`, `done-check-prompt.md` and
+`task-loop.example.md`.
+
+## Settings
+
+A run's settings hold what is specific to the repository: base, branch prefix, rules files, setup
+command, the standing Done-when lines, what is left to the reviewer, the scope allowlist, model
+overrides and time allowances. `task-loop.example.md` shows every section. "The settings" below
+means the file the run uses, which the `start:` line names (a `start:` line that names none means
+`.claude/task-loop.md`):
+
+- `.claude/task-loop.md`, when the base ref has it. A repository that runs the loop often commits
+  one, so every run starts from the same lines.
+- Otherwise `<run directory>/settings.md`, which stage 0 writes. It stays out of git, so the
+  repository needs nothing added.
+
+Write `settings.md` from what the repository says, never from habit: its README and CONTRIBUTING,
+the rules files, the build files at the root (Makefile, package.json, pyproject.toml, Cargo.toml,
+go.mod and the like) and the CI workflows under `.github/workflows/`. Follow the template's sections:
+
+- base: from stage 0. branch_prefix: the output of `gh api user --jq .login`, then `/`.
+- rules: whichever of `CLAUDE.md`, `AGENTS.md` and `CONTRIBUTING.md` exist at the root, else none.
+- setup: what a fresh clone runs before it can build and test, as the README or CI runs it; `true`
+  when nothing is needed.
+- Settle before the go: what the rules files require a human to decide or provide before code, such
+  as a design or a decision record; else none.
+- Standing Done-when lines: a `command:` line for each check CI runs on a pull request that can run
+  here without secrets or outside services (tests, lint, type check, build), as CI runs it. With no
+  CI, the test and lint commands the repository documents. Then the template's absence lines,
+  verbatim.
+- Left to the reviewer: the CI checks left out above, each with its command.
+- Scope allowlist, Models and Time allowances: the template's.
+
+After each command, put the file it came from in parentheses. A repository that documents no test
+command gets no command line; the outline says so. Only this session writes `settings.md`, and only
+before the go; the background session never edits it.
 
 ## The run directory and the ledger
 
@@ -70,7 +104,7 @@ Get times with `date -Iseconds`. The lines:
 
 ```
 # task-loop ledger — task: <one line>
-start: <time> branch <branch> from <base ref>@<sha7>
+start: <time> branch <branch> from <base ref>@<sha7>; settings <path>
 setup: <PASS|FAIL> <time>
 brainstorm: <design path>
 outline: <outline path>; size <small|medium|large>; notify: <tool answer>
@@ -224,8 +258,8 @@ closed one missed.
 ## Model map
 
 Every subagent dispatch names `model` and `effort`. An omitted model inherits the session's model,
-usually the most expensive one. Tiers, cheapest first: haiku, sonnet, opus, fable. `.claude/task-loop.md`
-may override any row under `## Models`.
+usually the most expensive one. Tiers, cheapest first: haiku, sonnet, opus, fable. The settings may
+override any row under `## Models`.
 
 | Role | Model | Effort |
 |---|---|---|
@@ -260,14 +294,17 @@ commit while a subagent that edits this worktree is running.
 
 1. `git status --porcelain`. Any output: refuse, list the paths, stop. The human is present now.
 2. `gh auth status`. A failure: refuse.
-3. `git fetch origin`. The base is `--base`, else `base:` in `.claude/task-loop.md`.
-   `git cat-file -e <base>:.claude/task-loop.md` must succeed. When this skill's base directory is
-   inside the repository, `git cat-file -e <base>:.claude/skills/task-loop/SKILL.md` must succeed
-   too. Otherwise refuse: the run's branch would not contain the loop. Say which `--base` would. If no
-   ref has `.claude/task-loop.md`, say so, and point at `task-loop.example.md` in this skill's base
-   directory: the human fills it in and commits it to the base first.
+3. `git fetch origin`. The base is `--base`; else `base:` in the working tree's `.claude/task-loop.md`;
+   else the remote's default branch: `git symbolic-ref --short refs/remotes/origin/HEAD`, which prints
+   `origin/<name>`, or `origin/` and the output of
+   `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`. The settings are
+   `.claude/task-loop.md` if `git cat-file -e <base>:.claude/task-loop.md` succeeds, else
+   `settings.md` (Settings, above). When this skill's base directory is inside the repository,
+   `git cat-file -e <base>:.claude/skills/task-loop/SKILL.md` must succeed too. Otherwise refuse: the
+   run's branch would not contain the loop. Say which `--base` would.
 4. Slug: lowercase kebab-case from the task's first words, at most 40 characters. If the run directory
-   or the branch exists already, append `-2`, then `-3`. The branch is `<branch_prefix><slug>`.
+   or the branch exists already, append `-2`, then `-3`. The branch is `<branch_prefix><slug>`, with
+   branch_prefix from the settings, or as Settings derives it for `settings.md`.
 5. Permissions. A session in this worktree will load `.claude/settings.json` from the branch, so read
    `git show <base>:.claude/settings.json`, `~/.claude/settings.json`, and `.claude/settings.local.json`
    at the main checkout's root (the parent of `git rev-parse --path-format=absolute --git-common-dir`).
@@ -276,9 +313,9 @@ commit while a subagent that edits this worktree is running.
 6. `git switch -c <branch> <base>`.
 7. `mkdir -p .superpowers/task-loop/<slug>`. If `.superpowers/task-loop/.gitignore` does not exist, write
    a single `*` into it, so the whole directory stays out of git. Write the ledger's first line and the
-   `start:` line.
-8. Start the `setup:` command from `.claude/task-loop.md` in the background, and go on with the
-   brainstorm while it runs.
+   `start:` line. If the settings are `settings.md`, write it now, as Settings says.
+8. Start the `setup:` command from the settings in the background, and go on with the brainstorm
+   while it runs.
 
 ## Stage 1: Brainstorm (with the human)
 
@@ -288,7 +325,7 @@ Invoke `superpowers:brainstorming` and follow it, with these changes:
   small change gets a short design. If the human skips the questions, write it from what they said. The
   background session, the plan checker and the done check read it, and none of them saw this
   conversation, so it must stand on its own.
-- Settle every item that `.claude/task-loop.md` lists under `## Settle before the go`. The human is
+- Settle every item that the settings list under `## Settle before the go`. The human is
   here now and will not be later.
 - Run its builder check, on the model map's row.
 - Its final hand-over is stage 2: the go on the outline approves the design and the outline together.
@@ -305,7 +342,8 @@ Repo terms are fine. Process jargon (ledger, dispatch, subagent, hub) is not. No
    pieces that connect. ASCII, nothing fancier.
 3. The pieces: three to seven bullets, one line each, "piece: what it does".
 4. Done when: each line in plain words. The exact commands go in the plan.
-5. Calls the human may want to overrule: at most five bullets.
+5. Calls the human may want to overrule: at most five bullets. When the settings are `settings.md`,
+   one of them names its setup command and its standing commands, so the go approves them too.
 6. Size: small, medium or large, and what makes it so.
 7. "Go, change something, or ask."
 
@@ -316,7 +354,8 @@ A requested change: revise the outline, and the design if needed, and show it ag
 detailed plan" turns on the second gate. On the go:
 
 1. Wait for the setup command if it is still running. Append `setup: <PASS|FAIL> <time>`. On a FAIL,
-   show its output and stop: the run cannot be built.
+   show its output and stop: the run cannot be built. With `settings.md`, correct its setup line
+   with the human and run it again.
 2. Commit the design and the outline together.
 3. Append `go: <time>; second gate <yes|no>`.
 4. From the repository root, start the handoff:
@@ -363,7 +402,7 @@ The goal text, at most 4,000 characters. Keep it free of double quotes, backtick
 2. Work from that stage on, to stage 9.
 3. End every turn by printing the whole ledger with `cat`. The goal evaluator judges only what the
    conversation shows.
-4. Time: the allowance in `.claude/task-loop.md` is for the outline's size, counted from the latest
+4. Time: the allowance in the settings is for the outline's size, counted from the latest
    `go:`, `answer:` or `resume:` time, so time spent waiting for the human does not count. Any
    `resume:` restarts it, a restart after a crash included, because the human ran it. Check it at the
    start of every turn and after every task in stage 5, but not while a `wait:` is open: the run is
@@ -379,9 +418,9 @@ Invoke `superpowers:writing-plans`, with these settings:
 
 - The execution method is supplied: subagent-driven.
 - The header's `**Spec:**` names the design. Add `**Outline:** <outline path>` under it.
-- After `## Review Focus`, add `## Done when`. First come the standing lines from `.claude/task-loop.md`,
+- After `## Review Focus`, add `## Done when`. First come the standing lines from the settings,
   copied verbatim, with their `Only when` conditions and `(slow)` marks. Then the task's own lines,
-  including any task-specific lines `.claude/task-loop.md` asks for, such as the e2e scripts the change
+  including any task-specific lines the settings ask for, such as the e2e scripts the change
   touches. The line format is defined in `plan-verifier-prompt.md`. Every plain-words line of the outline's "Done
   when" maps to at least one line.
 - Save it to `docs/superpowers/plans/<YYYY-MM-DD>-<slug>.md`. Run its Self-Review. Skip its Execution
@@ -522,7 +561,7 @@ blocked tail.
    - every `Ruling:` line from this ledger and from sdd's ledger, each with its cost if wrong, and
      every `answer:` line, with what its `wait:` was for, all in order
    - parked and deferred findings, and any open questions
-   - under "Not run by the loop", every item of `## Left to the reviewer` in `.claude/task-loop.md`,
+   - under "Not run by the loop", every item of `## Left to the reviewer` in the settings,
      with its command
    - Status: "ready for review", or "blocked: <reason>" with the unmet lines first
    - the attribution lines the harness gives for pull requests
@@ -583,7 +622,7 @@ as The desk says.
    take in commits the base ref gained since the start, run `git fetch origin` and
    `git merge <base ref>`, and stop on a conflict. BASE is a merge-base, so the merged commits stay
    out of the run's diff.
-3. Run the `setup:` command from `.claude/task-loop.md` again: merged commits can change the
+3. Run the `setup:` command from the settings again: merged commits can change the
    dependencies, and the build output may be stale. On a FAIL, show its output and stop without
    appending anything, so the next resume starts the same way.
 4. Append `resume: <time> <reason>`, then `setup: PASS <time>`.

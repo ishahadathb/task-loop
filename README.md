@@ -24,11 +24,12 @@ no telemetry for a private repository.
 
 ## Use it in a repository
 
-1. Copy `skills/task-loop/task-loop.example.md` to `.claude/task-loop.md` in the repository, fill
-   in every `<...>`, and commit it to the base branch.
-2. In Claude Code, in a clean checkout: `/task-loop <the change in one line>`.
+In Claude Code, in a clean checkout of any repository with a GitHub remote named `origin`:
+`/task-loop <the change in one line>`. Nothing needs adding to the repository. The run works out the
+setup and check commands from the README, build files and CI, and the outline shows them for your go.
 
-The repository needs a GitHub remote named `origin`.
+To fix those commands for every run, commit a filled-in copy of
+`skills/task-loop/task-loop.example.md` as `.claude/task-loop.md`.
 
 ## Update
 

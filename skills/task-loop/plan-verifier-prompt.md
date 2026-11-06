@@ -108,4 +108,5 @@ Subagent (general-purpose):
 
 Fill [SLUG] and [ROUND] from the run. Fill [DESIGN_PATH], [OUTLINE_PATH] and [PLAN_PATH] from the
 ledger's `brainstorm:`, `outline:` and `plan:` lines, and [LEDGER_PATH] with the ledger's own path.
-[CONFIG_PATH] is `.claude/task-loop.md`. Fill [RULES_FILES] from that file's `rules:` line.
+[CONFIG_PATH] is the settings file the ledger's `start:` line names. Fill [RULES_FILES] from that
+file's `rules:` line; write `none` when it names none.

@@ -1,8 +1,9 @@
 # task-loop settings for <repository>
 
-Copy this file to `.claude/task-loop.md`, fill in every `<...>`, and commit it to the base branch
-before the first run. The `task-loop` skill is generic; this file holds what is specific to this
-repository. The loop reads it at every stage.
+Optional. Without it, each run writes these settings itself at the start, from the repository's
+README, build files and CI, and the outline shows them for your go. Commit a filled-in copy as
+`.claude/task-loop.md` when you want every run to start from the same lines. The loop reads it at
+every stage.
 
 - base: `origin/main`
 - branch_prefix: `<your-github-login>/`
