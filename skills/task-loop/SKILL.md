@@ -294,7 +294,9 @@ commit while a subagent that edits this worktree is running.
 ## Stage 0: Start
 
 1. `git status --porcelain`. Any output: refuse, list the paths, stop. The human is present now.
-2. `gh auth status`. A failure: refuse.
+2. `gh auth status`, then `u=$(git remote get-url origin) && gh repo view "$u" --json nameWithOwner`.
+   A failure of either: refuse. The second means origin is not a GitHub repository that gh can reach,
+   and stage 9 could never open the pull request.
 3. `git fetch origin`. The base is `--base`; else `base:` in the working tree's `.claude/task-loop.md`;
    else the remote's default branch: `git symbolic-ref --short refs/remotes/origin/HEAD`, which prints
    `origin/<name>`, or `origin/` and the output of
@@ -316,7 +318,8 @@ commit while a subagent that edits this worktree is running.
    a single `*` into it, so the whole directory stays out of git. Write the ledger's first line and the
    `start:` line. If the settings are `settings.md`, write it now, as Settings says.
 8. Start the `setup:` command from the settings in the background, and go on with the brainstorm
-   while it runs.
+   while it runs. When it passes, run the baseline in the background too: each standing `command:`
+   line with no `Only when` and no `(slow)`, as written, on the base before any change.
 
 ## Stage 1: Brainstorm (with the human)
 
@@ -354,9 +357,12 @@ Show the outline as your message. Notify `<slug>: outline ready for your go`. Ap
 A requested change: revise the outline, and the design if needed, and show it again. "Show me the
 detailed plan" turns on the second gate. On the go:
 
-1. Wait for the setup command if it is still running. Append `setup: <PASS|FAIL> <time>`. On a FAIL,
-   show its output and stop: the run cannot be built. With `settings.md`, correct its setup line
-   with the human and run it again.
+1. Wait for the setup command and the baseline if they are still running. Append
+   `setup: <PASS|FAIL> <time>`. On a FAIL, show its output and stop: the run cannot be built. With
+   `settings.md`, correct its setup line with the human and run it again. A baseline command that
+   fails: show its last 20 lines, and say that the base already fails it, so the done check will
+   hold the run on that line unless the change fixes it. Go on only when the human gives the go
+   again.
 2. Commit the design and the outline together.
 3. Append `go: <time>; second gate <yes|no>`.
 4. From the repository root, start the handoff:
