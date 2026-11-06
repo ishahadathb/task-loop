@@ -71,7 +71,8 @@ go.mod and the like) and the CI workflows under `.github/workflows/`. Follow the
   here without secrets or outside services (tests, lint, type check, build), as CI runs it. With no
   CI, the test and lint commands the repository documents. Then the template's absence lines,
   verbatim.
-- Left to the reviewer: the CI checks left out above, each with its command.
+- Left to the reviewer: the CI checks left out above, each with its command. A job that deploys,
+  publishes or releases is not a check: it goes in neither list.
 - Scope allowlist, Models and Time allowances: the template's.
 
 After each command, put the file it came from in parentheses. A repository that documents no test
@@ -382,7 +383,8 @@ The goal text, at most 4,000 characters. Keep it free of double quotes, backtick
 > of the ledger starts with notify:. Two: the current part has a blocked: line, or Three, Four and
 > Five all hold. Three: the ledger has a verify: PASS line or an answer: line after a second failed
 > verify round, an execute: done line, a done-check: PASS line, and a review: totals line. Four: for
-> each gate, its last gates: line says PASS and comes after the last blocked: line, if there is one.
+> each gate, its last gates: line says PASS and comes after the last blocked: line that names stage 8
+> or earlier, if there is one.
 > Five: after the last line that is an answer: or a reopening resume:, or from the start of the ledger
 > if it has neither, there are at most two verify rounds and at most two done-check rounds. A resume:
 > is reopening when a blocked: line lies between it and the resume: before it, or the start of the
@@ -452,6 +454,9 @@ it the sdd directory. Run `bash <sdd directory>/scripts/sdd-workspace <plan path
 `execute: <time> sdd <printed directory>/progress.md; skill dir <sdd directory>`. Later stages take the
 sdd directory from this line. Run sdd on the plan, with these changes:
 
+- In sdd's Setup, skip the isolated-workspace step, and with it `superpowers:using-git-worktrees`:
+  the run already has its own branch in this tree, and stage 0 ran the setup command. Work in place;
+  create no worktree and ask nothing about one. The rest of sdd's Setup runs as sdd says.
 - Models come from the model map, not from sdd's Model Selection.
 - sdd's four stop conditions: notify `<slug>: needs you — <one line>` and put the question through a
   question file, as Notifications and questions says.
