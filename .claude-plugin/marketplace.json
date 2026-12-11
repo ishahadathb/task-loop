@@ -1,0 +1,12 @@
+{
+  "name": "task-loop",
+  "owner": { "name": "ishahadathb" },
+  "allowCrossMarketplaceDependenciesOn": ["claude-plugins-official", "ponytail"],
+  "plugins": [
+    {
+      "name": "task-loop",
+      "source": "./",
+      "description": "One task from idea to pull request, unattended after your go."
+    }
+  ]
+}
