@@ -73,7 +73,8 @@ go.mod and the like) and the CI workflows under `.github/workflows/`. Follow the
   here without secrets or outside services (tests, lint, type check, build), as CI runs it. With no
   CI, the test and lint commands the repository documents. Then the template's absence lines,
   verbatim.
-- Left to the reviewer: the CI checks left out above, each with its command.
+- Left to the reviewer: the CI checks left out above, each with its command. A job that deploys,
+  publishes or releases is not a check: it goes in neither list.
 - Scope allowlist, Models and Time allowances: the template's.
 
 After each command, put the file it came from in parentheses. A repository that documents no test
@@ -324,7 +325,8 @@ commit while a subagent that edits this worktree is running.
    a single `*` into it, so the whole directory stays out of git. Write the ledger's first line and the
    `start:` line. If the settings are `settings.md`, write it now, as Settings says.
 8. Start the `setup:` command from the settings in the background, and go on with the brainstorm
-   while it runs.
+   while it runs. When it passes, run the baseline in the background too: each standing `command:`
+   line with no `Only when` and no `(slow)`, as written, on the base before any change.
 
 ## Stage 1: Brainstorm (with the human)
 
@@ -362,9 +364,12 @@ Show the outline as your message. Notify `<slug>: outline ready for your go`. Ap
 A requested change: revise the outline, and the design if needed, and show it again. "Show me the
 detailed plan" turns on the second gate. On the go:
 
-1. Wait for the setup command if it is still running. Append `setup: <PASS|FAIL> <time>`. On a FAIL,
-   show its output and stop: the run cannot be built. With `settings.md`, correct its setup line
-   with the human and run it again.
+1. Wait for the setup command and the baseline if they are still running. Append
+   `setup: <PASS|FAIL> <time>`. On a FAIL, show its output and stop: the run cannot be built. With
+   `settings.md`, correct its setup line with the human and run it again. A baseline command that
+   fails: show its last 20 lines, and say that the base already fails it, so the done check will
+   hold the run on that line unless the change fixes it. Go on only when the human gives the go
+   again.
 2. Commit the design and the outline together.
 3. Append `go: <time>; second gate <yes|no>`.
 4. From the repository root, start the handoff:
@@ -462,6 +467,9 @@ it the sdd directory. Run `bash <sdd directory>/scripts/sdd-workspace <plan path
 `execute: <time> sdd <printed directory>/progress.md; skill dir <sdd directory>`. Later stages take the
 sdd directory from this line. Run sdd on the plan, with these changes:
 
+- In sdd's Setup, skip the isolated-workspace step, and with it `superpowers:using-git-worktrees`:
+  the run already has its own branch in this tree, and stage 0 ran the setup command. Work in place;
+  create no worktree and ask nothing about one. The rest of sdd's Setup runs as sdd says.
 - Models come from the model map, not from sdd's Model Selection.
 - sdd's four stop conditions: notify `<slug>: needs you — <one line>` and put the question through a
   question file, as Notifications and questions says.
