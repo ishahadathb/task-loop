@@ -2,25 +2,25 @@
 
 A Claude Code skill that takes one change from idea to pull request. You join the brainstorm and
 approve a one-screen outline. A background session then writes the plan, has it checked, builds it,
-runs a done check and two code reviews, opens the PR and notifies you, under `/goal`.
+runs a done check and three code reviews (correctness, over-engineering, readability), opens the PR and notifies you, under `/goal`.
 
 This repository is the source. Podium installs a pinned copy of it.
 
 ## Install on a machine
 
-Needs Claude Code with `/goal` and `claude --bg` (verified on 2.1.302), `gh` logged in, and two
-plugins:
+Needs Claude Code with `/goal` and `claude --bg` (verified on 2.1.302), `gh` logged in, and the
+two marketplaces the plugin depends on:
 
-    /plugin install superpowers@claude-plugins-official
+    /plugin marketplace add anthropics/claude-plugins-official
     /plugin marketplace add DietrichGebert/ponytail
-    /plugin install ponytail@ponytail
 
-Then install the skill for your user, so every repository on the machine has it:
+Then install the plugin for your user, so every repository on the machine has it:
 
-    npx skills add ishahadathb/task-loop -g -a claude-code -y
+    /plugin marketplace add ishahadathb/task-loop
+    /plugin install task-loop@task-loop
 
-The repository is private. The CLI clones it with your git credentials, then `gh`, then SSH, and sends
-no telemetry for a private repository.
+The plugin names superpowers and ponytail as dependencies, so the install adds whichever is
+missing. The repository is private; Claude Code clones it with your git credentials.
 
 ## Use it in a repository
 
@@ -33,5 +33,5 @@ To fix those commands for every run, commit a filled-in copy of
 
 ## Update
 
-Edit `skills/task-loop/` here and push. Then, on each machine, `npx skills update -g`, and in a
-repository that pins a copy, `npx skills update -p`.
+Edit `skills/` here, raise `version` in `.claude-plugin/plugin.json`, and push. Then, on each
+machine, `/plugin update task-loop@task-loop`.

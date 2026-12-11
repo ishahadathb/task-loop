@@ -1,6 +1,6 @@
 ---
 name: task-loop
-description: Use when the user runs /task-loop, or asks to take one task from idea to pull request where they join only the brainstorm and a one-screen outline, and everything after their go (detailed plan, plan check, build, done check, code review, PR, notification) runs unattended in a background session under /goal while this session stays on as the run's desk. Also /task-loop status <slug>, /task-loop watch <slug>, /task-loop resume <slug>, and the background session's own "Continue" for a run.
+description: Use when the user runs /task-loop, or asks to take one task from idea to pull request where they join only the brainstorm and a one-screen outline, and everything after their go (detailed plan, plan check, build, done check, code review, PR, notification) runs unattended in a background session under /goal while this session stays on as the run's desk. Also /task-loop status SLUG, /task-loop watch SLUG, /task-loop resume SLUG, and the background session's own "Continue" for a run.
 ---
 
 # task-loop
@@ -35,11 +35,13 @@ background session runs it to a pull request and notifies you."
 - The superpowers plugin, version 7.0.0 or later: brainstorming, writing-plans,
   subagent-driven-development (sdd), requesting-code-review, receiving-code-review.
 - The ponytail plugin, for `ponytail:ponytail-review`.
+- The `readability-review` skill, which ships in this plugin beside this one.
 - A Claude Code version with `/goal` and background sessions (`claude --bg`). Verified on 2.1.302.
 - `gh`, logged in, and a GitHub remote named `origin`. Nothing else in the repository: any language,
   build tool or layout. Settings, below, says how a run learns the repository's commands.
-- This skill installed for the user (`~/.claude/skills/task-loop`), or committed on the base ref the
-  run branches from, so the background session finds it.
+- This plugin installed for the user or for the project, or this skill committed on the base ref
+  the run branches from, so the background session finds it. Installing the plugin installs
+  superpowers and ponytail with it.
 
 This skill's base directory holds `plan-verifier-prompt.md`, `done-check-prompt.md` and
 `task-loop.example.md`.
@@ -82,7 +84,8 @@ before the go; the background session never edits it.
 
 Every run owns `<repo>/.superpowers/task-loop/<slug>/` (below: the run directory). It holds the
 ledger `loop.md` and every report: `verify-<n>.md`, `done-check-<n>.md`, `done-fix-<n>.md`,
-`review-correctness.md`, `review-overengineering.md`, `review-accepted.md`, `review-fix.md`,
+`review-correctness.md`, `review-overengineering.md`, `review-readability.md`,
+`review-accepted.md`, `review-fix.md`,
 `pr-body.md`, and the run's questions for the human, `questions/<n>.md`, numbered from 1 in each
 run. Hand any of these to an agent as a path, never pasted. Numbered reports are numbered
 across the whole run and never reused: each new one takes the next free number, while the ledger's
@@ -121,7 +124,7 @@ task: <time> <k>/<n> done <title>
 execute: done <n>/<n> tasks
 done-check: round <n> <PASS|FAIL> (unmet: <line numbers>; drift: <count>)
 done-check: Ruling: <question> — <answer> — <cost if wrong>
-review: correctness <c>, over-engineering <o>; accepted <a>, dismissed <d>, parked <p>
+review: correctness <c>, over-engineering <o>, readability <r>; accepted <a>, dismissed <d>, parked <p>
 review: dismissed|parked <finding> — Ruling: <why> — <cost if wrong>
 review: fix wave <base7>..<head7>; re-review <clean|k open>    or    review: fix wave none; re-review skipped
 gates: <the Done-when line, shortened> <PASS|FAIL> <time>
@@ -141,7 +144,7 @@ notify: <tool answer>
 | 4 | a `verify:` PASS, or an `answer:` after a round-2 FAIL; with the second gate on, also an `answer:` that is a go |
 | 5 | `execute: done` |
 | 6 | a `done-check:` PASS |
-| 7 | nothing: both review reports exist in the run directory |
+| 7 | nothing: all three review reports exist in the run directory |
 | 8 | the `review:` totals line; a `review: fix wave` line if it accepted anything; a PASS `gates:` line for every gate stage 8 runs |
 | 9 | `pr:`, then `notify:` |
 
@@ -278,6 +281,7 @@ override any row under `## Models`.
 | Done-check fix | sonnet, or opus when the fix spans three or more files | medium |
 | Code review, correctness | fable | high |
 | Code review, over-engineering | sonnet | medium |
+| Code review, readability | sonnet | medium |
 | Review fix wave | sonnet, or opus when a finding is about design | medium |
 
 The goal evaluator is not in the map. It runs on Claude Code's small fast model, which the
@@ -293,7 +297,12 @@ commit while a subagent that edits this worktree is running.
 ## Stage 0: Start
 
 1. `git status --porcelain`. Any output: refuse, list the paths, stop. The human is present now.
-2. `gh auth status`. A failure: refuse.
+2. `gh auth status`. A failure: refuse. Then the superpowers version: in
+   `~/.claude/plugins/installed_plugins.json`, under the key that starts with `superpowers@`, take
+   the entry whose `projectPath` is this worktree's root, else the one with `scope` user. Refuse if
+   there is none or its `version` is below 7.0.0: older versions lack sections the later stages
+   build on, and the background session would find that out with nobody there. Say which version
+   was found and where.
 3. `git fetch origin`. The base is `--base`; else `base:` in the working tree's `.claude/task-loop.md`;
    else the remote's default branch: `git symbolic-ref --short refs/remotes/origin/HEAD`, which prints
    `origin/<name>`, or `origin/` and the output of
@@ -382,7 +391,8 @@ The goal text, at most 4,000 characters. Keep it free of double quotes, backtick
 > of the ledger starts with notify:. Two: the current part has a blocked: line, or Three, Four and
 > Five all hold. Three: the ledger has a verify: PASS line or an answer: line after a second failed
 > verify round, an execute: done line, a done-check: PASS line, and a review: totals line. Four: for
-> each gate, its last gates: line says PASS and comes after the last blocked: line, if there is one.
+> each gate, its last gates: line says PASS and comes after the last blocked: line that names a stage
+> before 9, if there is one.
 > Five: after the last line that is an answer: or a reopening resume:, or from the start of the ledger
 > if it has neither, there are at most two verify rounds and at most two done-check rounds. A resume:
 > is reopening when a blocked: line lies between it and the resume: before it, or the start of the
@@ -487,8 +497,9 @@ A FAIL in round 2: append `blocked: stage 6 done check unmet <lines>` and run th
 
 ## Stage 7: Code review
 
-Send two read-only agents in one message, so they run in parallel. Both get the stage 6 package. Save
-their replies as `review-correctness.md` and `review-overengineering.md`.
+Send three read-only agents in one message, so they run in parallel. All get the stage 6 package.
+Save their replies as `review-correctness.md`, `review-overengineering.md` and
+`review-readability.md`.
 
 - **Correctness**, on the model map's row: `<sdd directory>/../requesting-code-review/code-reviewer.md`,
   filled in. For DESCRIPTION use the outline's first sentence. For PLAN_OR_REQUIREMENTS give the paths
@@ -500,6 +511,11 @@ their replies as `review-correctness.md` and `review-overengineering.md`.
   design, outline and plan under `docs/superpowers/` are the loop's own records, which the human
   approved and the gates read: leave them out. Answer in that skill's one-line format, ending with
   its `net:` line. Do not dispatch subagents and do not edit anything."
+- **Readability**, on the model map's row: "Read-only. Invoke the `readability-review` skill of the
+  task-loop plugin and apply it to the diff in <package path>. The repository's rules files are
+  <rules files from the settings>. The run's design, outline and plan under `docs/superpowers/`
+  are the loop's own records: leave them out. Answer in that skill's one-line format, ending with
+  its `readability:` line. Do not dispatch subagents and do not edit anything."
 
 ## Stage 8: Receive the review
 
@@ -509,6 +525,8 @@ Where that skill says to stop and ask, rule instead: nobody is there to answer.
 - A real Critical or Important finding inside this diff: accept it.
 - An over-engineering finding: accept it when the cut keeps every Done-when line met, and the code it
   cuts is in this diff.
+- A readability finding: accept an Important one when its fix changes no behaviour and the code is
+  in this diff. A Minor one follows the next rule.
 - A real Minor finding: accept it if it is a one-line change, otherwise park it.
 - A real finding outside this diff, or one whose fix needs a file outside the plan's `Files:` blocks
   and the scope allowlist: park it. The gates below would fail that fix.

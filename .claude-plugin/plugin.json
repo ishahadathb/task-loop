@@ -1,0 +1,10 @@
+{
+  "name": "task-loop",
+  "version": "1.0.0",
+  "description": "One task from idea to pull request: you join the brainstorm and approve a one-screen outline, then a background session plans, builds, checks, reviews and opens the PR.",
+  "author": { "name": "ishahadathb", "url": "https://github.com/ishahadathb" },
+  "dependencies": [
+    "superpowers@claude-plugins-official",
+    "ponytail@ponytail"
+  ]
+}
